@@ -1,0 +1,1835 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Forest</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+    margin:8px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    font-family:monospace;
+    user-select:none;
+    -webkit-user-select:none;
+}
+canvas{image-rendering:pixelated}
+button{
+    font-family:inherit;
+    font-weight:bold;
+    cursor:pointer;
+    touch-action:manipulation;
+}
+button:disabled{opacity:.45}
+#map{
+    position:relative;
+    width:98%;
+    max-width:540px;
+    aspect-ratio:540/370;
+    overflow:hidden;
+    background:#cfdfa6;
+    border:3px solid #65744b;
+}
+#game{
+    display:block;
+    width:100%;height:100%;
+    touch-action:none;
+}
+#timer{
+    position:absolute;
+    top:5px;left:50%;
+    transform:translateX(-50%);
+    background:#383228;
+    color:white;
+    border:2px solid #765032;
+    padding:4px 8px;
+    text-align:center;
+    font-size:11px;
+}
+#skip{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    margin:4px auto 0;
+    background:#ffcf40;
+    border:2px solid #bd8e19;
+    font-size:10px;
+}
+#money{
+    position:absolute;
+    bottom:8px;left:8px;
+    background:#383228;
+    border:2px solid #765032;
+    color:white;
+    padding:6px 10px;
+    display:flex;
+    align-items:center;
+    gap:5px;
+}
+.coin{
+    width:17px!important;
+    height:17px!important;
+    vertical-align:middle;
+}
+#inventoryButton{
+    position:absolute;
+    bottom:38px;right:8px;
+    background:#d6ad75;
+    border:2px solid #765032;
+    padding:7px;
+}
+#hpPanel{
+    position:absolute;
+    bottom:8px;right:8px;
+    width:85px;
+    font-weight:bold;
+    font-size:11px;
+}
+.bar{
+    height:10px;
+    background:#555;
+    border:2px solid #333;
+}
+#hpFill{
+    width:100%;height:100%;
+    background:#22c55e;
+}
+#bossHP{
+    display:none;
+    position:absolute;
+    left:50%;top:55px;
+    transform:translateX(-50%);
+    width:120px;
+    text-align:center;
+    font-size:11px;
+    font-weight:bold;
+}
+#bossFill{
+    width:100%;height:100%;
+    background:#ef4444;
+}
+#placement{
+    position:absolute;
+    display:none;
+    left:50%;bottom:8px;
+    transform:translateX(-50%);
+    background:#263529;
+    color:white;
+    padding:5px;
+    font-size:10px;
+    text-align:center;
+}
+#overlay{
+    position:absolute;
+    inset:0;
+    background:#0005;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:20;
+}
+#window{
+    position:relative;
+    width:92%;height:78%;
+    background:#f6e8cb;
+    border:3px solid #765032;
+}
+#close{
+    position:absolute;
+    top:-17px;right:-9px;
+    width:32px;height:32px;
+    background:#e85645;
+    color:white;
+    border:2px solid #8f332a;
+    font-size:23px;
+    z-index:2;
+}
+#tabs{
+    display:flex;
+    gap:3px;
+    padding:5px;
+}
+.tab{
+    flex:1;
+    min-width:0;
+    padding:6px 2px;
+    font-size:10px;
+    background:#d0b795;
+    border:2px solid #765032;
+}
+.tab.active{
+    background:#3671d2;
+    color:white;
+}
+#items{
+    height:calc(100% - 36px);
+    overflow-y:auto;
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(85px,1fr));
+    gap:6px;
+    padding:7px;
+}
+.item{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
+    padding:6px;
+    min-height:100px;
+    text-align:center;
+    background:#fff5e0;
+    border:2px solid #b49a76;
+    font-size:11px;
+}
+.item canvas{width:40px;height:40px}
+.item button{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:3px;
+    background:#ffcf40;
+    border:2px solid #bd8e19;
+    padding:5px;
+    font-size:11px;
+}
+#joystick{
+    position:relative;
+    width:134px;height:134px;
+    border:3px solid #929da8;
+    border-radius:50%;
+    background:#d1d5db;
+    margin-top:20px;
+    touch-action:none;
+}
+#knob{
+    position:absolute;
+    left:40px;top:40px;
+    width:48px;height:48px;
+    background:#606773;
+    border-radius:50%;
+    pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="map">
+
+    <canvas id="game" width="540" height="370"></canvas>
+
+    <div id="timer">
+        BOSS <span id="time">10:00</span>
+        <button id="skip">500 -1분</button>
+    </div>
+
+    <div id="bossHP">
+        <span id="bossText">500 / 500</span>
+        <div class="bar">
+            <div id="bossFill"></div>
+        </div>
+    </div>
+
+    <div id="money">
+        <span id="moneyText">100</span>
+    </div>
+
+    <button id="inventoryButton">인벤토리</button>
+
+    <div id="hpPanel">
+        HP <span id="hpText">100</span>
+        <div class="bar">
+            <div id="hpFill"></div>
+        </div>
+    </div>
+
+    <div id="placement">
+        <span id="placementText"></span>
+        <button id="cancelPlacement">취소</button>
+    </div>
+
+    <div id="overlay">
+        <div id="window">
+            <button id="close">×</button>
+            <div id="tabs"></div>
+            <div id="items"></div>
+        </div>
+    </div>
+
+</div>
+
+<div id="joystick">
+    <div id="knob"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const game=$("game");
+const ctx=game.getContext("2d");
+
+ctx.imageSmoothingEnabled=false;
+
+const W=540,H=370;
+
+let money=100;
+let wood=0,goldWood=0;
+let capacity=30;
+
+let equipped=null,equippedBag=null;
+
+let attackLevel=0;
+let magnetLevel=0;
+let rewardLevel=0;
+
+let x=W/2,y=H/2;
+let facing=1;
+let playerHP=100;
+
+let opened=false;
+let mode="shop";
+let tab="axe";
+let placement=null;
+
+let robotInventory=0;
+let robotPurchased=0;
+let toolInventory=[0,0,0,0];
+
+let drops=[];
+let effects=[];
+
+let tx=0,ty=0;
+let sx=0,sy=0;
+let vx=0,vy=0;
+
+let active=false;
+let angle=0;
+let swingDirection=1;
+let wasTouching=false;
+
+/* 아이템 */
+
+const axes=[
+    {name:"나무",price:100,power:1,color:"#9c6337"},
+    {name:"돌",price:150,power:2,color:"#828891"},
+    {name:"은",price:600,power:6,color:"#c4d0df"},
+    {name:"금",price:2000,power:8,color:"#f4bc24"},
+    {name:"다이아",price:10000,power:12,color:"#38d9ef"}
+];
+
+const bags=axes.map((a,i)=>({
+    name:a.name,
+    price:Math.round(a.price*1.2),
+    capacity:[50,100,300,1000,3000][i],
+    color:a.color
+}));
+
+const tools=[
+    {
+        name:"돌 업그레이더",
+        price:20000,power:2,
+        interval:.55,color:"#939da8"
+    },
+    {
+        name:"은 업그레이더",
+        price:40000,power:4,
+        interval:.4,color:"#c4d0df"
+    },
+    {
+        name:"금 업그레이더",
+        price:60000,power:4,
+        interval:.25,color:"#eab308"
+    },
+    {
+        name:"다이아 업그레이더",
+        price:800000,power:4,
+        interval:.15,color:"#06b6d4"
+    }
+];
+
+/* 로봇은 각 나무에 고정 */
+
+const trees=Array.from({length:9},(_,i)=>({
+    x:32+(i%3)*42,
+    y:35+Math.floor(i/3)*46,
+    robot:null
+}));
+
+const shop={x:468,y:16,w:56,h:56};
+const sell={x:16,y:262,w:56,h:56};
+
+/* 황금 나무 */
+
+let goldenTree=-1;
+let nextGolden=Date.now()+90000;
+let goldenEnd=0;
+
+/* 보스 */
+
+let bossActive=false;
+let bossHP=500;
+
+let bossX=351,bossY=222;
+let nextBoss=Date.now()+600000;
+let nextSkill=0;
+let bossAttack=null;
+
+/* 픽셀 그래픽 */
+
+function rect(c,color,x,y,w,h){
+
+    c.fillStyle=color;
+
+    c.fillRect(x,y,w,h);
+}
+
+function drawCoin(c){
+
+    rect(c,"#a86b08",4,1,8,14);
+    rect(c,"#a86b08",1,4,14,8);
+    rect(c,"#ffcf40",3,3,10,10);
+    rect(c,"#fff19b",4,3,6,2);
+    rect(c,"#b17b10",7,5,2,6);
+}
+
+function drawAxe(c,color){
+
+    rect(c,"#704322",10,3,3,17);
+    rect(c,"#a87443",9,3,2,17);
+    rect(c,color,2,1,9,9);
+    rect(c,color,1,3,3,8);
+    rect(c,"#ffffff55",2,2,2,7);
+}
+
+function drawBag(c,color){
+
+    rect(c,"#704322",3,4,14,16);
+    rect(c,color,4,5,12,14);
+    rect(c,"#ffffff55",4,5,12,5);
+    rect(c,"#ffcc40",9,10,3,4);
+}
+
+function drawTool(c,color){
+
+    rect(c,"#26323e",7,1,10,22);
+    rect(c,"#26323e",3,5,18,14);
+    rect(c,color,8,2,8,20);
+    rect(c,color,4,6,16,12);
+    rect(c,"#334155",9,6,6,12);
+    rect(c,"white",11,7,2,10);
+    rect(c,"#ffffff88",5,7,2,5);
+    rect(c,"#ffffff88",17,7,2,5);
+    rect(c,"white",8,3,3,2);
+    rect(c,"white",13,19,3,2);
+}
+
+function drawRobot(c,color){
+
+    rect(c,"#454d55",5,3,12,10);
+    rect(c,color,6,4,10,8);
+
+    rect(c,"#39e8ff",7,6,2,2);
+    rect(c,"#39e8ff",13,6,2,2);
+
+    rect(c,"#777",10,0,2,3);
+    rect(c,"#e84141",9,0,4,2);
+
+    rect(c,"#505963",4,14,14,7);
+    rect(c,color,5,14,12,5);
+    rect(c,"#ffcf40",9,15,4,3);
+
+    rect(c,"#333",4,21,6,3);
+    rect(c,"#333",12,21,6,3);
+}
+
+function icon(kind,color){
+
+    let canvas=document.createElement("canvas");
+
+    canvas.width=24;
+    canvas.height=24;
+
+    let c=canvas.getContext("2d");
+
+    if(kind==="axe")drawAxe(c,color);
+    if(kind==="bag")drawBag(c,color);
+    if(kind==="robot")drawRobot(c,color);
+    if(kind==="tool")drawTool(c,color);
+
+    if(kind==="coin"){
+
+        canvas.width=16;
+        canvas.height=16;
+        canvas.className="coin";
+
+        drawCoin(c);
+    }
+
+    return canvas;
+}
+
+$("money").prepend(icon("coin"));
+
+/* 보스 시간 단축 가격 500 */
+
+$("skip").replaceChildren(
+    document.createTextNode("500"),
+    icon("coin"),
+    document.createTextNode("-1분")
+);
+
+function drawTree(t,gold=false,boss=false){
+
+    ctx.save();
+
+    ctx.translate(t.x,t.y);
+    ctx.scale(boss?4:2,boss?4:2);
+    ctx.translate(-8,-9);
+
+    let dark=gold?"#ad790b":"#22643b";
+    let medium=gold?"#e3af18":"#378c46";
+    let light=gold?"#ffdf55":"#70be59";
+
+    rect(ctx,"#765032",6,10,5,9);
+    rect(ctx,"#af7845",7,10,2,9);
+
+    rect(ctx,dark,4,1,8,2);
+    rect(ctx,dark,2,3,12,2);
+    rect(ctx,dark,1,5,14,7);
+    rect(ctx,dark,3,12,10,2);
+
+    rect(ctx,medium,4,2,8,9);
+    rect(ctx,medium,2,5,12,6);
+
+    rect(ctx,light,4,3,5,2);
+    rect(ctx,light,3,5,4,3);
+
+    if(gold){
+
+        rect(ctx,"#fff7bb",7,4,2,2);
+        rect(ctx,"#fff7bb",11,7,1,2);
+    }
+
+    if(boss){
+
+        rect(ctx,"#ff3c37",3,7,3,1);
+        rect(ctx,"#ff3c37",10,7,3,1);
+        rect(ctx,"#272727",6,11,4,1);
+    }
+
+    ctx.restore();
+}
+
+function drawBuilding(b,color,label){
+
+    ctx.save();
+
+    ctx.translate(b.x,b.y);
+    ctx.scale(2,2);
+
+    rect(ctx,"#594b39",2,8,24,18);
+    rect(ctx,color,3,9,22,16);
+    rect(ctx,"#394656",1,1,26,8);
+    rect(ctx,"white",1,2,26,6);
+
+    for(let i=1;i<27;i+=6){
+
+        rect(ctx,color,i,2,3,6);
+    }
+
+    rect(ctx,"#385066",5,15,7,7);
+    rect(ctx,"#d9e8ee",6,16,5,5);
+    rect(ctx,"#594b39",16,15,8,11);
+    rect(ctx,"#f5eddf",17,16,6,10);
+
+    ctx.fillStyle="white";
+    ctx.font="bold 5px monospace";
+    ctx.textAlign="center";
+
+    ctx.fillText(label,14,13);
+
+    ctx.restore();
+}
+
+/* 나무꾼 */
+
+function drawPlayer(){
+
+    ctx.save();
+
+    ctx.translate(x,y);
+    ctx.scale(facing,1);
+
+    ctx.save();
+
+    ctx.translate(10,-1);
+    ctx.scale(.8,.8);
+
+    drawBag(
+        ctx,equippedBag?equippedBag.color:"#b48755"
+    );
+
+    ctx.restore();
+
+    let bob=Math.hypot(vx,vy)>5?
+        Math.sin(Date.now()/65)*1.5:0;
+
+    ctx.translate(-14,-17+bob);
+    ctx.scale(1.75,1.75);
+
+    rect(ctx,"#9b6537",3,1,10,4);
+    rect(ctx,"#694129",3,4,10,2);
+    rect(ctx,"#b17b48",1,5,14,2);
+
+    rect(ctx,"#f2be91",3,7,10,5);
+    rect(ctx,"#272727",4,8,1,2);
+    rect(ctx,"#633d27",3,11,8,3);
+
+    rect(ctx,"#cf5346",4,14,9,3);
+    rect(ctx,"#773c37",7,14,2,3);
+    rect(ctx,"#773c37",11,14,1,3);
+    rect(ctx,"#efbc8e",2,15,2,2);
+
+    rect(ctx,"#3e5261",5,17,8,2);
+    rect(ctx,"#49352a",4,19,4,1);
+    rect(ctx,"#49352a",10,19,4,1);
+
+    ctx.restore();
+
+    if(equipped){
+
+        ctx.save();
+
+        ctx.translate(x-12*facing,y+7);
+        ctx.scale(facing,1);
+        ctx.rotate(-angle*Math.PI/180);
+        ctx.translate(-10,-18);
+
+        drawAxe(ctx,equipped.color);
+
+        ctx.restore();
+    }
+
+    rect(ctx,"#604024",x-22,y-29,44,12);
+
+    ctx.font="10px monospace";
+    ctx.textAlign="center";
+    ctx.fillStyle="white";
+
+    ctx.fillText(
+        (wood+goldWood)+"/"+capacity,
+        x,y-19
+    );
+}
+
+/* 돈, 체력, 보스 보상 */
+
+function reward(){
+
+    return 5000+rewardLevel*1000;
+}
+
+function updateHUD(){
+
+    $("moneyText").textContent=
+        money.toLocaleString();
+
+    $("skip").disabled=
+        money<500||bossActive;
+
+    $("hpText").textContent=playerHP;
+    $("hpFill").style.width=playerHP+"%";
+
+    $("bossText").textContent=bossHP+" / 500";
+    $("bossFill").style.width=bossHP/500*100+"%";
+}
+
+function purchase(price){
+
+    if(money<price)return false;
+
+    money-=price;
+
+    updateHUD();
+
+    return true;
+}
+
+function openWindow(type){
+
+    opened=true;
+    mode=type;
+
+    stop();
+
+    sx=sy=vx=vy=0;
+
+    $("overlay").style.display="flex";
+
+    renderWindow();
+}
+
+function closeWindow(){
+
+    opened=false;
+
+    $("overlay").style.display="none";
+
+    stop();
+}
+
+$("close").onclick=closeWindow;
+
+$("inventoryButton").onclick=()=>{
+
+    openWindow("inventory");
+};
+
+/* 상점 */
+
+function addItem(
+    kind,color,title,description,
+    label,disabled,action
+){
+
+    let item=document.createElement("div");
+    item.className="item";
+
+    item.appendChild(icon(kind,color));
+
+    let name=document.createElement("b");
+    name.textContent=title;
+
+    let info=document.createElement("span");
+    info.textContent=description;
+
+    let btn=document.createElement("button");
+
+    if(typeof label==="number"){
+
+        btn.append(
+            document.createTextNode(label.toLocaleString()),
+            icon("coin")
+        );
+
+    }else{
+
+        btn.textContent=label;
+    }
+
+    btn.disabled=disabled;
+    btn.onclick=action;
+
+    item.append(name,info,btn);
+
+    $("items").appendChild(item);
+}
+
+function renderWindow(){
+
+    $("items").innerHTML="";
+    $("tabs").innerHTML="";
+
+    let tabs=mode==="shop"?
+        [
+            ["axe","도끼"],
+            ["bag","가방"],
+            ["skill","스킬"],
+            ["robot","로봇"],
+            ["tool","업그레이더"]
+        ]:
+        [["inventory","인벤토리"]];
+
+    tabs.forEach(([id,name])=>{
+
+        let btn=document.createElement("button");
+
+        btn.className="tab"+
+            (tab===id||mode==="inventory"?" active":"");
+
+        btn.textContent=name;
+
+        btn.onclick=()=>{
+
+            tab=id;
+
+            renderWindow();
+        };
+
+        $("tabs").appendChild(btn);
+    });
+
+    if(mode==="inventory"){
+
+        addItem(
+            "robot","#8796a1","벌목 로봇",
+            "보유 "+robotInventory+"개",
+            "배치",
+            robotInventory===0,
+            ()=>startPlacement("robot")
+        );
+
+        tools.forEach((tool,i)=>{
+
+            addItem(
+                "tool",tool.color,tool.name,
+                "보유 "+toolInventory[i]+"개",
+                "사용",
+                toolInventory[i]===0,
+                ()=>startPlacement("tool",i)
+            );
+        });
+
+        return;
+    }
+
+    if(tab==="axe"){
+
+        axes.forEach(axe=>{
+
+            addItem(
+                "axe",axe.color,
+                axe.name+" 도끼",
+                "목재 +"+axe.power,
+
+                equipped===axe?"장착 중":
+                axe.owned?"장착":axe.price,
+
+                equipped===axe||
+                (!axe.owned&&money<axe.price),
+
+                ()=>{
+
+                    if(!axe.owned){
+
+                        if(!purchase(axe.price))return;
+
+                        axe.owned=true;
+                    }
+
+                    equipped=axe;
+
+                    renderWindow();
+                }
+            );
+        });
+    }
+
+    if(tab==="bag"){
+
+        bags.forEach(bag=>{
+
+            addItem(
+                "bag",bag.color,
+                bag.name+" 가방",
+                "용량 "+bag.capacity,
+
+                equippedBag===bag?"장착 중":
+                bag.owned?"장착":bag.price,
+
+                equippedBag===bag||
+                (!bag.owned&&money<bag.price)||
+                wood+goldWood>bag.capacity,
+
+                ()=>{
+
+                    if(wood+goldWood>bag.capacity)return;
+
+                    if(!bag.owned){
+
+                        if(!purchase(bag.price))return;
+
+                        bag.owned=true;
+                    }
+
+                    equippedBag=bag;
+                    capacity=bag.capacity;
+
+                    renderWindow();
+                }
+            );
+        });
+    }
+
+    if(tab==="skill"){
+
+        let skills=[
+            {
+                name:"벌목 속도 ↑",
+                icon:"axe",
+                level:attackLevel,
+                max:50,
+                price:200+attackLevel*100,
+                desc:(1+attackLevel*.01).toFixed(2)+"배",
+                upgrade:()=>attackLevel++
+            },
+            {
+                name:"목재 획득 범위",
+                icon:"bag",
+                level:magnetLevel,
+                max:50,
+                price:200+magnetLevel*100,
+                desc:"범위 "+(19+magnetLevel),
+                upgrade:()=>magnetLevel++
+            },
+            {
+                name:"보스 보상 ↑",
+                icon:"coin",
+                level:rewardLevel,
+                max:5,
+                price:5000+rewardLevel*1000,
+                desc:"보상 "+reward(),
+                upgrade:()=>rewardLevel++
+            }
+        ];
+
+        skills.forEach(s=>{
+
+            addItem(
+                s.icon,"#49b96d",
+                s.name,
+
+                "Lv. "+s.level+"/"+s.max+" · "+s.desc,
+
+                s.level>=s.max?"MAX":s.price,
+
+                s.level>=s.max||money<s.price,
+
+                ()=>{
+
+                    if(s.level>=s.max)return;
+
+                    if(purchase(s.price)){
+
+                        s.upgrade();
+
+                        renderWindow();
+                    }
+                }
+            );
+        });
+    }
+
+    if(tab==="robot"){
+
+        let price=15000+robotPurchased*5000;
+
+        addItem(
+            "robot","#8796a1","벌목 로봇",
+            robotPurchased+"/9 구매",
+
+            robotPurchased>=9?"판매 완료":price,
+
+            robotPurchased>=9||money<price,
+
+            ()=>{
+
+                if(robotPurchased>=9)return;
+
+                if(purchase(price)){
+
+                    robotPurchased++;
+                    robotInventory++;
+
+                    renderWindow();
+                }
+            }
+        );
+    }
+
+    if(tab==="tool"){
+
+        tools.forEach((tool,i)=>{
+
+            addItem(
+                "tool",tool.color,tool.name,
+
+                tool.power+"개 / "+tool.interval+"초",
+
+                tool.price,
+
+                money<tool.price,
+
+                ()=>{
+
+                    if(purchase(tool.price)){
+
+                        toolInventory[i]++;
+
+                        renderWindow();
+                    }
+                }
+            );
+        });
+    }
+}
+
+/* 로봇 설치 */
+
+function startPlacement(kind,tier=0){
+
+    if(kind==="robot"&&robotInventory===0)return;
+
+    if(kind==="tool"&&toolInventory[tier]===0)return;
+
+    placement={kind,tier};
+
+    closeWindow();
+
+    $("placement").style.display="block";
+
+    $("placementText").textContent=
+        kind==="robot"?
+        "설치할 나무 선택":
+        "업그레이드할 로봇 선택";
+}
+
+function cancelPlacement(){
+
+    placement=null;
+
+    $("placement").style.display="none";
+}
+
+$("cancelPlacement").onclick=cancelPlacement;
+
+game.addEventListener("pointerdown",e=>{
+
+    if(!placement||opened)return;
+
+    let r=game.getBoundingClientRect();
+
+    let px=(e.clientX-r.left)*W/r.width;
+    let py=(e.clientY-r.top)*H/r.height;
+
+    if(placement.kind==="robot"){
+
+        let tree=trees.find(t=>
+            !t.robot&&
+            Math.abs(px-t.x)<20&&
+            Math.abs(py-t.y)<22
+        );
+
+        if(!tree||robotInventory===0)return;
+
+        tree.robot={
+            tier:-1,
+            timer:0,
+            storedWood:0,
+            storedGold:0,
+            contact:0
+        };
+
+        robotInventory--;
+
+        effect(
+            "로봇 설치!",
+            tree.x,tree.y-15,"#168447"
+        );
+
+        cancelPlacement();
+
+    }else{
+
+        let tier=placement.tier;
+
+        let tree=trees.find(t=>
+            t.robot&&
+            t.robot.tier<tier&&
+            (
+                Math.hypot(
+                    px-(t.x+17),py-(t.y+13)
+                )<17||
+
+                Math.hypot(px-t.x,py-t.y)<16
+            )
+        );
+
+        if(!tree||toolInventory[tier]===0)return;
+
+        toolInventory[tier]--;
+
+        tree.robot.tier=tier;
+        tree.robot.timer=0;
+
+        effect(
+            "업그레이드!",
+            tree.x,tree.y-15,"#168447"
+        );
+
+        cancelPlacement();
+    }
+});
+
+/* 자동 벌목 */
+
+function updateRobots(dt){
+
+    let nearest=null;
+    let nearestDistance=20;
+
+    trees.forEach((tree,i)=>{
+
+        if(!tree.robot)return;
+
+        const robot=tree.robot;
+
+        // 담당 나무에서 절대 이동하지 않음
+
+        let interval=2;
+        let power=1;
+
+        if(robot.tier>=0){
+
+            let upgrade=tools[robot.tier];
+
+            interval=upgrade.interval;
+            power=upgrade.power;
+        }
+
+        robot.timer+=dt;
+
+        while(robot.timer>=interval){
+
+            robot.timer-=interval;
+
+            // 자신의 담당 나무만 벌목
+            // 다른 나무가 황금 나무여도 무시
+
+            if(i===goldenTree){
+
+                robot.storedGold+=power;
+
+            }else{
+
+                robot.storedWood+=power;
+            }
+        }
+
+        let distance=Math.hypot(
+            x-(tree.x+16),
+            y-(tree.y+14)
+        );
+
+        if(distance<nearestDistance){
+
+            nearestDistance=distance;
+            nearest=tree;
+        }
+    });
+
+    // 로봇에 1초 접촉하면 목재 수령
+
+    trees.forEach(tree=>{
+
+        if(!tree.robot)return;
+
+        let robot=tree.robot;
+
+        if(tree!==nearest){
+
+            robot.contact=0;
+            return;
+        }
+
+        if(
+            robot.storedWood+robot.storedGold===0||
+            wood+goldWood>=capacity
+        ){
+
+            robot.contact=0;
+            return;
+        }
+
+        robot.contact+=dt;
+
+        if(robot.contact>=1){
+
+            robot.contact=0;
+
+            let space=capacity-wood-goldWood;
+
+            let goldTake=Math.min(
+                space,robot.storedGold
+            );
+
+            robot.storedGold-=goldTake;
+            goldWood+=goldTake;
+            space-=goldTake;
+
+            let woodTake=Math.min(
+                space,robot.storedWood
+            );
+
+            robot.storedWood-=woodTake;
+            wood+=woodTake;
+
+            let total=goldTake+woodTake;
+
+            if(total>0){
+
+                effect(
+                    "+"+total+" 목재",
+                    x,y-35,"#168447"
+                );
+            }
+        }
+    });
+}
+
+/* 황금 나무 */
+
+function updateGolden(){
+
+    let now=Date.now();
+
+    if(goldenTree>=0&&now>=goldenEnd){
+
+        goldenTree=-1;
+    }
+
+    if(goldenTree<0&&now>=nextGolden){
+
+        goldenTree=Math.floor(Math.random()*9);
+
+        goldenEnd=now+15000;
+        nextGolden=now+90000;
+
+        effect(
+            "황금 나무 등장!",25,170,"#af7900"
+        );
+    }
+}
+
+/* 목재 */
+
+function spawnWood(px,py,gold){
+
+    let wx=Math.max(
+        8,Math.min(W-8,px+(Math.random()-.5)*40)
+    );
+
+    let wy=Math.max(
+        8,Math.min(H-8,py+18+Math.random()*14)
+    );
+
+    if(drops.length>=350){
+
+        let pile=drops.find(d=>
+            d.gold===gold&&
+            Math.hypot(d.x-wx,d.y-wy)<30
+        );
+
+        if(pile){
+
+            pile.n++;
+            return;
+        }
+    }
+
+    drops.push({x:wx,y:wy,gold,n:1});
+}
+
+function collectWood(){
+
+    let range=19+magnetLevel;
+
+    for(let i=drops.length-1;i>=0;i--){
+
+        let space=capacity-wood-goldWood;
+
+        if(space<=0)break;
+
+        let d=drops[i];
+
+        if(Math.hypot(x-d.x,y-d.y)<=range){
+
+            let amount=Math.min(space,d.n);
+
+            if(d.gold)goldWood+=amount;
+            else wood+=amount;
+
+            d.n-=amount;
+
+            if(d.n===0)drops.splice(i,1);
+        }
+    }
+}
+
+function sellWood(){
+
+    let earned=wood*5+goldWood*50;
+
+    if(earned===0)return;
+
+    money+=earned;
+
+    wood=0;
+    goldWood=0;
+
+    updateHUD();
+
+    effect("+"+earned,25,252,"#168447");
+}
+
+/* 보스 시스템 */
+
+function spawnBoss(){
+
+    bossActive=true;
+    bossHP=500;
+
+    $("bossHP").style.display="block";
+    $("skip").style.display="none";
+    $("time").textContent="등장!";
+
+    nextSkill=Date.now()+3000;
+
+    updateHUD();
+}
+
+// 500코인당 1분 단축
+
+$("skip").onclick=()=>{
+
+    if(bossActive)return;
+
+    if(purchase(500)){
+
+        nextBoss-=60000;
+
+        if(nextBoss<=Date.now())spawnBoss();
+    }
+};
+
+function updateTimer(){
+
+    if(bossActive)return;
+
+    let s=Math.max(
+        0,Math.ceil((nextBoss-Date.now())/1000)
+    );
+
+    $("time").textContent=
+        Math.floor(s/60)+":"+
+        String(s%60).padStart(2,"0");
+
+    if(s===0)spawnBoss();
+}
+
+function damageBoss(amount){
+
+    bossHP=Math.max(0,bossHP-amount);
+
+    effect("-"+amount,bossX,bossY-40,"red");
+
+    if(bossHP===0){
+
+        bossActive=false;
+        bossAttack=null;
+
+        let earned=reward();
+
+        money+=earned;
+
+        $("bossHP").style.display="none";
+        $("skip").style.display="flex";
+
+        nextBoss=Date.now()+600000;
+
+        effect(
+            "BOSS 처치! +"+earned,
+            230,180,"#168447"
+        );
+    }
+
+    updateHUD();
+}
+
+function updateBoss(){
+
+    if(!bossActive)return;
+
+    let now=Date.now();
+
+    if(!bossAttack&&now>=nextSkill){
+
+        let shock=Math.random()<.5;
+
+        bossAttack={
+            x:shock?bossX:x,
+            y:shock?bossY:y,
+            radius:shock?65:40,
+            damage:shock?30:20,
+            hitTime:now+1200
+        };
+    }
+
+    if(bossAttack&&now>=bossAttack.hitTime){
+
+        if(
+            Math.hypot(
+                x-bossAttack.x,y-bossAttack.y
+            )<=bossAttack.radius+12
+        ){
+
+            playerHP=Math.max(
+                0,playerHP-bossAttack.damage
+            );
+
+            effect(
+                "-"+bossAttack.damage,x,y-20,"red"
+            );
+
+            if(playerHP===0){
+
+                playerHP=100;
+
+                x=W/2;
+                y=H/2;
+
+                stop();
+
+                sx=sy=vx=vy=0;
+            }
+
+            updateHUD();
+        }
+
+        bossAttack=null;
+        nextSkill=now+3000;
+    }
+}
+
+function effect(text,x,y,color){
+
+    effects.push({
+        text,x,y,color,life:1
+    });
+}
+
+/* 조이스틱 */
+
+const joystick=$("joystick");
+
+function move(e){
+
+    let r=joystick.getBoundingClientRect();
+
+    let dx=e.clientX-r.left-r.width/2;
+    let dy=e.clientY-r.top-r.height/2;
+
+    let d=Math.max(1,Math.hypot(dx,dy)/40);
+
+    tx=dx/d/40;
+    ty=dy/d/40;
+}
+
+function stop(){
+
+    active=false;
+    tx=ty=0;
+}
+
+joystick.addEventListener("pointerdown",e=>{
+
+    if(opened)return;
+
+    e.preventDefault();
+
+    active=true;
+
+    move(e);
+
+    try{
+
+        joystick.setPointerCapture(e.pointerId);
+
+    }catch(error){}
+});
+
+window.addEventListener("pointermove",e=>{
+
+    if(active&&!opened)move(e);
+});
+
+window.addEventListener("pointerup",stop);
+window.addEventListener("pointercancel",stop);
+joystick.addEventListener("lostpointercapture",stop);
+window.addEventListener("blur",stop);
+
+function touching(b){
+
+    let nx=Math.max(
+        b.x,Math.min(b.x+b.w,x)
+    );
+
+    let ny=Math.max(
+        b.y,Math.min(b.y+b.h,y)
+    );
+
+    return Math.hypot(x-nx,y-ny)<12;
+}
+
+/* 도끼 벌목 */
+
+function swingAxe(dt){
+
+    let target=null;
+    let nearest=38;
+
+    if(equipped){
+
+        trees.forEach((t,i)=>{
+
+            let d=Math.hypot(x-t.x,y-t.y);
+
+            if(d<nearest){
+
+                nearest=d;
+
+                target={
+                    x:t.x,
+                    y:t.y,
+                    gold:i===goldenTree
+                };
+            }
+        });
+
+        if(
+            bossActive&&
+            Math.hypot(x-bossX,y-bossY)<52
+        ){
+
+            target={boss:true};
+        }
+    }
+
+    if(target){
+
+        let old=angle;
+
+        angle+=
+            300*(1+attackLevel*.01)*
+            dt*swingDirection;
+
+        if(
+            swingDirection===1&&
+            old<45&&angle>=45
+        ){
+
+            if(target.boss){
+
+                damageBoss(equipped.power);
+
+            }else if(wood+goldWood<capacity){
+
+                for(let i=0;i<equipped.power;i++){
+
+                    spawnWood(
+                        target.x,target.y,target.gold
+                    );
+                }
+            }
+        }
+
+        if(angle>=90){
+
+            angle=90;
+            swingDirection=-1;
+        }
+
+        if(angle<=0){
+
+            angle=0;
+            swingDirection=1;
+        }
+
+    }else{
+
+        angle=0;
+        swingDirection=1;
+    }
+}
+
+/* 화면 그리기 */
+
+function draw(){
+
+    ctx.clearRect(0,0,W,H);
+
+    rect(ctx,"#cfdfa6",0,0,W,H);
+
+    for(let i=0;i<90;i++){
+
+        let gx=(i*73+15)%W;
+        let gy=(i*47+32)%H;
+
+        rect(ctx,"#bacc91",gx,gy,2,4);
+        rect(ctx,"#bacc91",gx+3,gy+2,2,2);
+    }
+
+    drawBuilding(shop,"#3671d2","SHOP");
+    drawBuilding(sell,"#daa91b","SELL");
+
+    if(bossAttack){
+
+        ctx.beginPath();
+
+        ctx.arc(
+            bossAttack.x,
+            bossAttack.y,
+            bossAttack.radius,
+            0,Math.PI*2
+        );
+
+        ctx.fillStyle="#ef444455";
+        ctx.fill();
+
+        ctx.lineWidth=2;
+        ctx.strokeStyle="#ef4444";
+        ctx.stroke();
+    }
+
+    drops.forEach(d=>{
+
+        rect(
+            ctx,d.gold?"#d99a16":"#704322",
+            d.x-7,d.y-4,14,8
+        );
+
+        rect(
+            ctx,d.gold?"#ffd43b":"#986033",
+            d.x-6,d.y-3,12,5
+        );
+
+        rect(
+            ctx,d.gold?"#fff0a0":"#d6ab71",
+            d.x+4,d.y-3,4,6
+        );
+    });
+
+    drawPlayer();
+
+    trees.forEach((tree,i)=>{
+
+        drawTree(tree,i===goldenTree);
+
+        // 로봇은 담당 나무의 고정 좌표에 표시
+
+        if(tree.robot){
+
+            let robot=tree.robot;
+            let tier=robot.tier;
+
+            ctx.save();
+
+            ctx.translate(tree.x+7,tree.y+5);
+            ctx.scale(.8,.8);
+
+            drawRobot(
+                ctx,tier<0?"#8796a1":tools[tier].color
+            );
+
+            if(tier>=0){
+
+                rect(ctx,tools[tier].color,9,15,4,3);
+            }
+
+            ctx.restore();
+
+            // 저장 중인 목재 개수
+
+            let total=robot.storedWood+robot.storedGold;
+
+            ctx.font="9px monospace";
+            ctx.textAlign="center";
+
+            let label=String(total);
+
+            let width=Math.max(
+                22,ctx.measureText(label).width+6
+            );
+
+            rect(
+                ctx,"#26323e",
+                tree.x+16-width/2,
+                tree.y+33,width,12
+            );
+
+            ctx.fillStyle="white";
+
+            ctx.fillText(
+                label,tree.x+16,tree.y+42
+            );
+
+            // 로봇 목재 수령 진행 바
+
+            if(robot.contact>0){
+
+                rect(
+                    ctx,"#555",
+                    tree.x+3,tree.y-13,26,5
+                );
+
+                rect(
+                    ctx,"#22c55e",
+                    tree.x+3,tree.y-13,
+                    26*Math.min(1,robot.contact),5
+                );
+            }
+        }
+    });
+
+    if(bossActive){
+
+        drawTree(
+            {x:bossX,y:bossY},false,true
+        );
+    }
+
+    // 로봇 배치 및 업그레이드 윤곽선
+
+    if(placement){
+
+        trees.forEach(t=>{
+
+            ctx.lineWidth=2;
+            ctx.setLineDash([4,2]);
+
+            if(placement.kind==="robot"&&!t.robot){
+
+                ctx.strokeStyle="white";
+
+                ctx.strokeRect(
+                    t.x-18,t.y-20,36,40
+                );
+            }
+
+            if(
+                placement.kind==="tool"&&
+                t.robot&&
+                t.robot.tier<placement.tier
+            ){
+
+                ctx.strokeStyle="#00e5ff";
+
+                ctx.strokeRect(
+                    t.x+4,t.y+2,24,26
+                );
+            }
+
+            ctx.setLineDash([]);
+        });
+    }
+
+    effects.forEach(e=>{
+
+        ctx.save();
+
+        ctx.globalAlpha=Math.max(0,e.life);
+        ctx.fillStyle=e.color;
+        ctx.font="bold 13px monospace";
+        ctx.textAlign="left";
+
+        ctx.fillText(e.text,e.x,e.y);
+
+        ctx.restore();
+    });
+}
+
+/* 게임 실행 */
+
+let last=performance.now();
+
+function update(time){
+
+    let dt=Math.max(
+        0,Math.min(.04,(time-last)/1000)
+    );
+
+    last=time;
+
+    updateTimer();
+    updateGolden();
+
+    if(!opened){
+
+        let a=1-Math.exp(-dt*30);
+        let b=1-Math.exp(-dt*16);
+
+        sx+=(tx-sx)*a;
+        sy+=(ty-sy)*a;
+
+        vx+=(sx*145-vx)*b;
+        vy+=(sy*145-vy)*b;
+
+        if(vx>5)facing=-1;
+        if(vx<-5)facing=1;
+
+        x=Math.max(14,Math.min(W-14,x+vx*dt));
+        y=Math.max(17,Math.min(H-17,y+vy*dt));
+
+        collectWood();
+        updateRobots(dt);
+
+        if(touching(sell))sellWood();
+
+        let touch=touching(shop);
+
+        if(touch&&!wasTouching&&!placement){
+
+            openWindow("shop");
+
+        }else{
+
+            swingAxe(dt);
+            updateBoss();
+        }
+
+        wasTouching=touch;
+
+    }else{
+
+        trees.forEach(t=>{
+
+            if(t.robot)t.robot.contact=0;
+        });
+
+        if(bossAttack){
+
+            bossAttack=null;
+            nextSkill=Date.now()+3000;
+        }
+    }
+
+    effects.forEach(e=>{
+
+        e.life-=dt;
+        e.y-=dt*20;
+    });
+
+    effects=effects.filter(e=>e.life>0);
+
+    $("knob").style.transform=
+        `translate(${sx*40}px,${sy*40}px)`;
+
+    draw();
+
+    requestAnimationFrame(update);
+}
+
+updateHUD();
+draw();
+
+requestAnimationFrame(update);
+</script>
+
+</body>
+</html>
